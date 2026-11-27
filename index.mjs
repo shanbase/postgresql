@@ -22,6 +22,7 @@ function banner() {
   log.info('config', `port=${cfg.port} user=${cfg.superuser} db(s)=${cfg.databases.join(',')}`);
   log.info('config', `listen=${cfg.listen} ssl=${cfg.ssl} allowed=${cfg.allowedCidrs.join(',')}`);
   log.info('config', `data=${cfg.dataDir} shared_buffers=${cfg.sharedBuffers} work_mem=${cfg.workMem} max_connections=${cfg.maxConnections}`);
+  log.info('config', `logging: queries=${cfg.queryLog} slow>${cfg.slowQueryMs}ms conns=${cfg.logConnections} level=${cfg.pgLogLevel} stat_statements=${cfg.statStatements}`);
   log.info('config', `health_port=${cfg.healthPort || 'disabled'}`);
 }
 

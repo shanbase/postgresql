@@ -11,7 +11,7 @@ import { prepareDatabase } from './lib/setup.mjs';
 import { PostgresSupervisor } from './lib/postgres.mjs';
 import { prepareNativeLibs } from './lib/nativeLibs.mjs';
 import { startHealthServer } from './lib/health.mjs';
-import { resolveBucketSecrets, ensureBucketStore, startBucketServer } from './lib/buckets.mjs';
+import { resolveBucketSecrets, ensureBucketStore, startBucketServer, readPersistedSecret } from './lib/buckets.mjs';
 
 const cfg = loadConfig();
 const log = createLogger({ level: process.env.LOG_LEVEL || 'info', logDir: path.join(cfg.root, 'logs') });
@@ -30,6 +30,10 @@ function banner() {
 /** Ensure a password exists; generate + persist one when unset. */
 function resolvePassword() {
   if (cfg.password) return { password: cfg.password, generated: false };
+  // Reuse the password persisted on a previous boot — the database was
+  // initialized with it, so generating a fresh one breaks admin auth.
+  const persisted = readPersistedSecret(cfg, 'PG_PASSWORD');
+  if (persisted) return { password: persisted, generated: false, reused: true };
   const password = crypto.randomBytes(24).toString('base64url');
   const credFile = path.join(cfg.root, '.pg-credentials');
   try {

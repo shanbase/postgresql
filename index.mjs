@@ -11,6 +11,7 @@ import { PostgresSupervisor } from './lib/postgres.mjs';
 import { prepareNativeLibs } from './lib/nativeLibs.mjs';
 import { startHealthServer } from './lib/health.mjs';
 import { resolveBucketSecrets, ensureBucketStore, startBucketServer, readPersistedSecret, writeCredentialsFile } from './lib/buckets.mjs';
+import { startTunnelSidecar } from './lib/tunnel.mjs';
 
 const cfg = loadConfig();
 const log = createLogger({ level: process.env.LOG_LEVEL || 'info', logDir: path.join(cfg.root, 'logs') });
@@ -101,6 +102,7 @@ async function main() {
   // Full rewrite: .pg-credentials always reflects the effective config.
   writeCredentialsFile(cfg, credentialEntries(password, bucketSecrets, replPassword));
   let bucketServer = null;
+  const tunnel = startTunnelSidecar(cfg, log);
 
   supervisor.launch();
   const ready = await supervisor.waitReady();
@@ -132,6 +134,7 @@ async function main() {
     log.info('boot', `received ${sig} — shutting down`);
     health?.close();
     bucketServer?.close();
+    tunnel?.stop();
     await supervisor.stop();
     log.close();
     process.exit(0);

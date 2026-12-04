@@ -11,6 +11,7 @@ import { prepareDatabase } from './lib/setup.mjs';
 import { PostgresSupervisor } from './lib/postgres.mjs';
 import { prepareNativeLibs } from './lib/nativeLibs.mjs';
 import { startHealthServer } from './lib/health.mjs';
+import { resolveBucketSecrets, ensureBucketStore, startBucketServer } from './lib/buckets.mjs';
 
 const cfg = loadConfig();
 const log = createLogger({ level: process.env.LOG_LEVEL || 'info', logDir: path.join(cfg.root, 'logs') });
@@ -60,11 +61,27 @@ async function main() {
   const supervisor = new PostgresSupervisor(cfg, pg, log);
   const health = startHealthServer(cfg, pg, supervisor, log);
 
+  // Bucket API secrets are resolved up-front so generated values land in
+  // .pg-credentials even if Postgres fails to boot on this run.
+  const bucketSecrets = cfg.bucketPort ? resolveBucketSecrets(cfg, log) : null;
+  let bucketServer = null;
+
   supervisor.launch();
   const ready = await supervisor.waitReady();
   if (ready) {
-    if (!cfg.replica) await supervisor.ensureDatabases(password, log);
-    else log.info('boot', 'replica mode — skipping database bootstrap (read-only standby)');
+    if (!cfg.replica) {
+      await supervisor.ensureDatabases(password, log);
+      if (bucketSecrets) {
+        try {
+          const store = await ensureBucketStore(cfg, pg, password, bucketSecrets, log);
+          bucketServer = startBucketServer(cfg, store, bucketSecrets.token, log);
+        } catch (err) {
+          log.error('buckets', `bucket store setup failed: ${err.message}`);
+        }
+      }
+    } else {
+      log.info('boot', 'replica mode — skipping database bootstrap (read-only standby)');
+    }
     log.info('boot', `PostgreSQL is up — postgresql://${cfg.superuser}:***@<host>:${cfg.port}/`);
     if (cfg.ssl === 'on') log.info('boot', 'TLS enabled (self-signed cert — use sslmode=require or provide your own CA)');
   } else {
@@ -77,6 +94,7 @@ async function main() {
     shuttingDown = true;
     log.info('boot', `received ${sig} — shutting down`);
     health?.close();
+    bucketServer?.close();
     await supervisor.stop();
     log.close();
     process.exit(0);

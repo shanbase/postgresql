@@ -12,6 +12,7 @@ import { prepareNativeLibs } from './lib/nativeLibs.mjs';
 import { startHealthServer } from './lib/health.mjs';
 import { resolveBucketSecrets, ensureBucketStore, startBucketServer, readPersistedSecret, writeCredentialsFile } from './lib/buckets.mjs';
 import { startTunnelSidecar } from './lib/tunnel.mjs';
+import { startRealtimeServer } from './lib/realtime.mjs';
 
 const cfg = loadConfig();
 const log = createLogger({ level: process.env.LOG_LEVEL || 'info', logDir: path.join(cfg.root, 'logs') });
@@ -103,6 +104,7 @@ async function main() {
   writeCredentialsFile(cfg, credentialEntries(password, bucketSecrets, replPassword));
   let bucketServer = null;
   const tunnel = startTunnelSidecar(cfg, log);
+  const realtime = startRealtimeServer(cfg, log);
 
   supervisor.launch();
   const ready = await supervisor.waitReady();
@@ -135,6 +137,7 @@ async function main() {
     health?.close();
     bucketServer?.close();
     tunnel?.stop();
+    realtime?.close().catch(() => {});
     await supervisor.stop();
     log.close();
     process.exit(0);

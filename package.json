@@ -12,13 +12,15 @@
     "check": "node --check index.mjs && node --check lib/buckets.mjs && node --check lib/config.mjs && node --check lib/health.mjs && node --check lib/install.mjs && node --check lib/logger.mjs && node --check lib/nativeLibs.mjs && node --check lib/postgres.mjs && node --check lib/procs.mjs && node --check lib/setup.mjs && node --check lib/uidCompat.mjs"
   },
   "dependencies": {
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "redis": "^6.4.0",
+    "ws": "^8.23.1"
   },
   "optionalDependencies": {
-    "@embedded-postgres/linux-x64": "18.6.0-beta.19",
-    "@embedded-postgres/linux-arm64": "18.6.0-beta.19",
-    "@embedded-postgres/darwin-x64": "18.6.0-beta.19",
     "@embedded-postgres/darwin-arm64": "18.6.0-beta.19",
+    "@embedded-postgres/darwin-x64": "18.6.0-beta.19",
+    "@embedded-postgres/linux-arm64": "18.6.0-beta.19",
+    "@embedded-postgres/linux-x64": "18.6.0-beta.19",
     "@embedded-postgres/windows-x64": "18.6.0-beta.19"
   }
 }

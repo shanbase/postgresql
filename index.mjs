@@ -13,6 +13,7 @@ import { startHealthServer } from './lib/health.mjs';
 import { resolveBucketSecrets, ensureBucketStore, startBucketServer, readPersistedSecret, writeCredentialsFile } from './lib/buckets.mjs';
 import { startTunnelSidecar } from './lib/tunnel.mjs';
 import { startRealtimeServer } from './lib/realtime.mjs';
+import { startEdgeProxy } from './lib/edgeproxy.mjs';
 
 const cfg = loadConfig();
 const log = createLogger({ level: process.env.LOG_LEVEL || 'info', logDir: path.join(cfg.root, 'logs') });
@@ -105,6 +106,7 @@ async function main() {
   let bucketServer = null;
   const tunnel = startTunnelSidecar(cfg, log);
   const realtime = startRealtimeServer(cfg, log);
+  const edgeProxy = startEdgeProxy(cfg, log);
 
   supervisor.launch();
   const ready = await supervisor.waitReady();
@@ -138,6 +140,7 @@ async function main() {
     bucketServer?.close();
     tunnel?.stop();
     realtime?.close().catch(() => {});
+    edgeProxy?.close();
     await supervisor.stop();
     log.close();
     process.exit(0);

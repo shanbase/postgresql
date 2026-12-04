@@ -7,3 +7,4 @@ logs/
 .pg-credentials
 *.log
 certs/
+storage/

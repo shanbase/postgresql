@@ -27,7 +27,7 @@ function banner() {
 }
 
 /** Credential entries for .pg-credentials — rewritten every boot. */
-function credentialEntries(password, bucketSecrets) {
+function credentialEntries(password, bucketSecrets, replPassword) {
   const entries = [
     ['PG_SUPERUSER', cfg.superuser],
     ['PG_PASSWORD', password],
@@ -41,6 +41,13 @@ function credentialEntries(password, bucketSecrets) {
       ['BUCKET_DB_USER', cfg.bucketDbUser],
       ['BUCKET_DB_PASSWORD', bucketSecrets.dbPassword],
       ['BUCKET_DATABASE', cfg.bucketDatabase],
+    );
+  }
+  if (cfg.replication && replPassword) {
+    entries.push(
+      ['PG_REPLICATION_USER', cfg.replication.user],
+      ['PG_REPLICATION_PASSWORD', replPassword],
+      ['PG_REPLICATION_SLOTS', cfg.replication.slots.join(',')],
     );
   }
   return entries;
@@ -60,10 +67,21 @@ async function main() {
   banner();
 
   const { password, generated } = resolvePassword();
+  // Replication password: env wins, then persisted, else generate once.
+  let replPassword = null;
+  if (cfg.replication) {
+    if (cfg.replication.password) {
+      replPassword = cfg.replication.password;
+    } else {
+      replPassword = readPersistedSecret(cfg, 'PG_REPLICATION_PASSWORD')
+        || crypto.randomBytes(24).toString('base64url');
+      log.warn('auth', `PG_REPLICATION_PASSWORD was empty — using ${readPersistedSecret(cfg, 'PG_REPLICATION_PASSWORD') ? 'persisted' : 'generated'} value (set it in .env to choose your own)`);
+    }
+  }
   const credFile = path.join(cfg.root, '.pg-credentials');
   // Persist PG credentials immediately so a crash during initdb can't lose
   // a generated password; rewritten again below once bucket secrets resolve.
-  writeCredentialsFile(cfg, credentialEntries(password, null));
+  writeCredentialsFile(cfg, credentialEntries(password, null, replPassword));
   if (generated) {
     log.warn('auth', 'PG_PASSWORD was empty — generated a random superuser password:');
     log.warn('auth', `  password: ${password}`);
@@ -81,7 +99,7 @@ async function main() {
   // .pg-credentials even if Postgres fails to boot on this run.
   const bucketSecrets = cfg.bucketPort ? resolveBucketSecrets(cfg, log) : null;
   // Full rewrite: .pg-credentials always reflects the effective config.
-  writeCredentialsFile(cfg, credentialEntries(password, bucketSecrets));
+  writeCredentialsFile(cfg, credentialEntries(password, bucketSecrets, replPassword));
   let bucketServer = null;
 
   supervisor.launch();
@@ -89,6 +107,7 @@ async function main() {
   if (ready) {
     if (!cfg.replica) {
       await supervisor.ensureDatabases(password, log);
+      await supervisor.ensureReplication(replPassword, log);
       if (bucketSecrets) {
         try {
           const store = await ensureBucketStore(cfg, pg, password, bucketSecrets, log);

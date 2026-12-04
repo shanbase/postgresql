@@ -107,7 +107,7 @@ async function main() {
   if (ready) {
     if (!cfg.replica) {
       await supervisor.ensureDatabases(password, log);
-      await supervisor.ensureReplication(replPassword, log);
+      await supervisor.ensureReplication(password, replPassword, log);
       if (bucketSecrets) {
         try {
           const store = await ensureBucketStore(cfg, pg, password, bucketSecrets, log);
